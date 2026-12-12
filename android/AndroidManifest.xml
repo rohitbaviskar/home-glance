@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.airtel.dashboard.signal" android:versionCode="3" android:versionName="1.2">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <application android:label="Airtel Dashboard Wi-Fi" android:allowBackup="false">
+        <receiver android:name=".WifiLevelReceiver" android:exported="true" />
+    </application>
+</manifest>

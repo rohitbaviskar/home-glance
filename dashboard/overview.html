@@ -1,0 +1,1413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Home Glance</title>
+<style>
+:root {
+  color-scheme:dark; --black:#000; --ink:#cdd1ce; --muted:#8c9691; --line:#303834;
+  --focus:#a3c9b5; --good:#9ebba1; --watch:#c9b388; --poor:#c19a97;
+}
+* { box-sizing:border-box }
+:root:fullscreen,body { background:var(--black) }
+body { margin:0; color:var(--ink); font:.9rem/1.35 system-ui,-apple-system,sans-serif }
+main {
+  position:relative; width:min(100%,84rem); margin-inline:auto;
+  padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 9px)
+    calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 9px);
+}
+main > * { translate:var(--shift-x,0px) var(--shift-y,0px) }
+h2,p,figure { margin:0 }
+h2 { font-size:1rem; font-weight:660 }
+a { color:var(--ink); text-underline-offset:.2em }
+button,input { font:inherit }
+button { cursor:pointer }
+button:disabled { cursor:default; opacity:.6 }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+[hidden] { display:none!important }
+.numeric { font-variant-numeric:tabular-nums }
+.muted,.state { color:var(--muted); font-size:.76rem }
+.state:empty { display:none }
+.overview {
+  display:grid; gap:.5rem; grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"weather weather" "air air" "download upload" "usage usage";
+}
+.weather { grid-area:weather }
+.air { grid-area:air }
+.airtel { grid-area:usage }
+#speed-download-card { grid-area:download }
+#speed-upload-card { grid-area:upload }
+.panel {
+  display:flex; flex-direction:column; min-width:0; min-height:0; gap:.3rem;
+  padding:.48rem .72rem; border:1px solid var(--line); border-radius:.65rem;
+}
+.weather { padding-top:.61rem }
+.weather-head,.weather-sky { display:flex; align-items:center; gap:.4rem }
+.weather-head { justify-content:space-between }
+.weather-sky { min-width:0; justify-content:flex-end; text-align:right }
+.weather-icon { flex:none; font-size:1.28rem; opacity:.8; line-height:1; pointer-events:none }
+.weather-icon:empty { display:none }
+.feels-like { color:var(--muted); font-size:.76rem; white-space:nowrap }
+.airtel { position:relative }
+.icon-button {
+  width:44px; min-height:44px; display:grid; place-items:center; border:0; border-radius:.5rem;
+  background:transparent; color:var(--muted); padding:0;
+}
+.icon-button:hover,.icon-button:focus-visible { color:var(--ink); background:#121714 }
+.topbar {
+  display:flex; align-items:center; justify-content:space-between; gap:.35rem;
+  margin-bottom:.24rem; padding-right:.55rem; border-bottom:1px solid var(--line);
+}
+.topbar .icon-button { min-height:23px; height:23px; border-radius:.3rem }
+.topbar-status {
+  display:flex; align-items:center; justify-content:flex-end; gap:clamp(.35rem,2vw,1rem);
+  color:var(--muted); font-size:.76rem; white-space:nowrap;
+}
+.connection { display:inline-flex; align-items:center; gap:.28rem }
+.connection svg { width:19px; height:15px; color:var(--good) }
+.connection[data-state="offline"] { color:var(--poor) }
+.connection svg[hidden] { display:none }
+.menu-glyph,.menu-glyph::before,.menu-glyph::after {
+  display:block; width:16px; height:1.5px; border-radius:1px; background:currentColor;
+}
+.menu-glyph { position:relative }
+.menu-glyph::before,.menu-glyph::after { content:""; position:absolute; left:0 }
+.menu-glyph::before { top:-5px }
+.menu-glyph::after { top:5px }
+.weather-strip {
+  border-top:1px solid var(--line); padding-top:.4rem; margin-top:.2rem;
+  overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; scrollbar-color:#45524b #000;
+  flex:1; min-height:90px; overscroll-behavior-inline:contain;
+}
+.weather-track { display:grid; grid-template-columns:repeat(var(--hours,1),minmax(0,1fr)); width:max(100%,calc(var(--hours,1) * 62px)) }
+.weather-hour {
+  min-width:0; display:grid; justify-items:center; gap:.24rem;
+  font-size:.73rem; color:var(--muted);
+}
+.weather-hour strong { color:var(--ink); font-size:.92rem; font-weight:560 }
+.hour-icon { font-size:1.14rem; line-height:1.15; color:#b8cbd3; min-height:1.3rem }
+.weather-line { display:block; width:100%; height:clamp(30px,10dvh,75px); color:#91b7cc; grid-column:1/-1 }
+.weather-line path { fill:none; stroke:currentColor; stroke-width:1.4; vector-effect:non-scaling-stroke }
+.weather-line circle { fill:currentColor }
+.speed-kpi {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"label label" "value time"; align-content:center; align-items:baseline;
+  column-gap:.3rem; min-height:76px;
+}
+.speed-kpi:hover { border-color:var(--focus) }
+.speed-kpi > .card-link { grid-area:label; min-height:0; padding:0 2.2rem 0 0; line-height:1.2 }
+.speed-kpi > strong {
+  grid-area:value; font-size:clamp(1.03rem,2.6vw,1.65rem); line-height:1.15; overflow-wrap:anywhere;
+}
+.speed-kpi > .speed-time { grid-area:time; text-align:right; font-size:.7rem; max-width:7rem }
+.speed-refresh {
+  position:absolute; z-index:2; top:.25rem; right:.28rem; display:grid; place-items:center;
+  width:36px; height:36px; padding:0; border:1px solid var(--line); border-radius:.42rem;
+  background:#000; color:var(--ink); font-size:1.15rem; line-height:1;
+}
+.speed-refresh:hover:not(:disabled) { border-color:var(--focus) }
+#speed-view { grid-template-rows:auto minmax(0,1fr) }
+.reading {
+  display:flex; align-items:baseline; column-gap:.48rem; row-gap:.12rem; flex-wrap:wrap;
+}
+.reading strong {
+  font-size:clamp(1.9rem,4.5vw,3.35rem); line-height:1; font-weight:650; letter-spacing:-.055em;
+}
+.unit { color:var(--muted); font-size:.9rem }
+.aqi-level { font-size:.77rem; font-weight:650; color:var(--muted) }
+[data-level="good"] { color:var(--good) }
+[data-level="watch"] { color:var(--watch) }
+[data-level="poor"] { color:var(--poor) }
+.card-link {
+  color:inherit; display:inline-flex; align-items:center; min-height:29px; text-decoration:none; padding-right:.3rem;
+}
+.card-link::after { content:""; position:absolute; inset:0; z-index:1; border-radius:.65rem }
+.card-link:focus-visible { outline:none }
+.card-link:focus-visible::after { outline:2px solid var(--focus); outline-offset:2px }
+.card-link:hover .chevron { color:var(--ink); transform:translateX(2px) }
+.chevron { color:var(--muted); margin-left:.4rem; font-size:1.22rem; line-height:.7 }
+.airtel-meta,.environment-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem .55rem }
+.totals { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.45rem }
+.totals div + div { border-left:1px solid var(--line); padding-left:.6rem }
+.totals strong { display:block; font-size:clamp(1rem,2.3vw,1.65rem); line-height:1.17; font-weight:650 }
+.plot {
+  display:flex; flex:1 1 auto; flex-direction:column; min-width:0; min-height:0;
+  gap:.19rem; margin-top:.13rem; border-top:1px solid var(--line); padding-top:.31rem;
+}
+.usage-legend { display:flex; gap:.3rem .55rem; flex-wrap:wrap }
+.usage-legend span { display:inline-flex; gap:.24rem; align-items:center }
+.usage-legend span::before { content:""; width:.65rem; border-top:2px solid #94bca6 }
+.usage-legend span + span::before { border-top:2px dotted #8eafd0 }
+.plot figcaption { display:flex; align-items:baseline; justify-content:space-between; gap:.35rem; color:var(--muted); font-size:.73rem }
+.plot-body { position:relative; flex:1; min-height:7.5rem }
+.plot canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y; cursor:crosshair }
+.airtel canvas { z-index:2 }
+.plot-tip { position:absolute; z-index:3; top:0; pointer-events:none; background:#080c0a; border:1px solid var(--line); border-radius:.32rem; padding:.25rem .4rem; color:var(--ink); font-size:.74rem; max-width:100%; }
+.plot-marker { position:absolute; z-index:2; inset-block:7px 20px; border-left:1px solid var(--muted); pointer-events:none }
+.history-kpis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; align-content:start }
+.history-kpi { text-align:left; color:var(--ink); background:#000; min-height:72px; justify-content:center }
+.history-kpi:hover { border-color:var(--focus) }
+.history-kpi strong { font-size:clamp(1rem,2.4vw,1.6rem) }
+.history-kpi span:last-child { color:var(--muted); font-size:.75rem }
+.empty-plot { display:grid; place-content:center; height:100%; text-align:center; padding:.35rem }
+.history { display:grid; gap:.4rem }
+.history-header,.drawer-header { display:flex; align-items:center; gap:.6rem }
+.history-header { flex-wrap:wrap; padding-left:.15rem }
+.history-header h2 { flex:1 }
+.history-panel h2 { font-size:.88rem }
+.history-value { font-size:clamp(1.1rem,2.5vw,1.65rem); font-weight:650 }
+.quiet-link { min-height:44px; display:inline-flex; align-items:center; padding:.25rem; font-size:.8rem }
+.drawer {
+  position:fixed; inset:0 auto 0 0; margin:0; width:min(20rem,100%); max-width:100%; height:100dvh;
+  max-height:100dvh; background:var(--black); color:var(--ink); border:0; border-right:1px solid var(--line);
+  padding:max(.6rem,env(safe-area-inset-top)) max(.85rem,env(safe-area-inset-right))
+    max(.85rem,env(safe-area-inset-bottom)) max(.85rem,env(safe-area-inset-left));
+}
+.drawer::backdrop { background:#000a }
+.drawer-header,.location-heading { display:flex; justify-content:space-between; align-items:center; gap:.5rem }
+.drawer-actions,.search-results { display:grid; gap:.35rem }
+.control,.search-input {
+  padding:.48rem .68rem; min-height:44px; border:1px solid var(--line); border-radius:.45rem;
+  background:var(--black); color:var(--ink); font-weight:570;
+}
+.control:hover { border-color:var(--focus) }
+.control[aria-pressed="true"] { color:var(--good); border-color:#637866 }
+.drawer-actions .control,.place { text-align:left; overflow-wrap:anywhere }
+.drawer-actions .city-name { display:flex; gap:.35rem; justify-content:space-between; align-items:baseline }
+.drawer-actions .city-name strong { min-width:0; max-width:67%; font-weight:580 }
+.location,.sources { margin-top:.7rem }
+.search { display:flex; gap:.35rem; margin:.45rem 0 }
+.search-input { flex:1; min-width:0; width:100%; font-weight:450 }
+.search-results { margin-top:.4rem }
+.place small { display:block; color:var(--muted); font-weight:450 }
+.sources summary { min-height:44px; cursor:pointer; padding:.65rem 0 }
+.attribution { font-size:.76rem; line-height:1.6; color:var(--muted) }
+.display-notice {
+  position:fixed; z-index:3; inset:auto 1rem max(1rem,env(safe-area-inset-bottom)); width:fit-content;
+  max-width:calc(100% - 2rem); margin-inline:auto; padding:.55rem .8rem; background:var(--black);
+  border:1px solid var(--line); border-radius:.5rem;
+}
+@media(orientation:landscape) and (min-width:34rem) {
+  main { min-height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) }
+  .overview {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.22fr);
+    grid-template-rows:minmax(min-content,1fr) auto;
+    grid-template-areas:"weather air usage" "download upload usage";
+  }
+  .weather { padding-top:.48rem }
+  .history { grid-template-rows:auto minmax(0,1fr) }
+  .history-kpis { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .plot-body { min-height:4.25rem }
+}
+@media(orientation:landscape) and (min-width:34rem) and (max-height:25rem) {
+  .panel { gap:.23rem; padding:.42rem .56rem }
+  .reading strong { font-size:clamp(1.8rem,4.2vw,2.35rem) }
+  .speed-kpi { min-height:clamp(49px,calc(70dvh - 164px),108px); padding-block:.14rem }
+  .speed-refresh { width:32px; height:29px; top:.19rem }
+}
+</style>
+</head>
+<body>
+<main id="screen-content" data-dashboard="daily-overview-17">
+  <nav class="topbar" aria-label="Dashboard">
+    <button class="icon-button" id="menu-toggle" type="button" aria-label="Dashboard menu" aria-haspopup="dialog" aria-controls="dashboard-menu" aria-expanded="false"><span class="menu-glyph" aria-hidden="true"></span></button>
+    <div class="topbar-status numeric">
+      <time id="nav-date"></time>
+      <time id="nav-time"></time>
+      <span class="connection" id="nav-network">
+        <svg id="wifi-symbol" viewBox="0 0 24 18" fill="currentColor" aria-hidden="true" hidden></svg>
+        <span id="nav-network-label">Network</span>
+      </span>
+    </div>
+  </nav>
+  <div class="overview" id="overview">
+    <section class="panel weather" aria-labelledby="weather-title">
+      <div class="weather-head">
+        <h2 id="weather-title">Weather</h2>
+        <p class="weather-sky"><span class="muted" id="conditions"></span><span class="weather-icon" id="weather-icon" aria-hidden="true"></span></p>
+      </div>
+      <p class="reading numeric"><strong id="temperature">—</strong><span class="unit">°C</span><span class="feels-like" id="feels-like"></span></p>
+      <div class="environment-meta">
+        <p class="state numeric" id="high-low"></p>
+        <button type="button" class="control" id="set-location">Set location</button>
+        <p class="state numeric" id="weather-state" role="status"></p>
+      </div>
+      <div class="weather-strip" tabindex="0" role="region" aria-label="Hourly weather. Scroll for more hours.">
+        <div class="weather-track numeric" id="weather-track"></div>
+      </div>
+    </section>
+    <section class="panel air" aria-labelledby="air-title">
+      <h2 id="air-title">Air quality</h2>
+      <p class="reading numeric"><strong id="aqi">—</strong><span class="muted">US AQI</span><span class="aqi-level" id="aqi-level"></span></p>
+      <div class="environment-meta">
+        <p class="state numeric" id="pm25"></p>
+        <p class="state numeric" id="air-state" role="status">Choose a location in the menu.</p>
+        <p class="state" title="India’s PM2.5 standard is a 24-hour average">India 24 h PM2.5 limit 60 µg/m³</p>
+      </div>
+    </section>
+    <section class="panel speed-kpi" id="speed-download-card" aria-label="Download speed">
+      <a class="card-link muted" id="speed-download-link" href="#speed-download">Download speed ›</a>
+      <strong class="numeric" id="speed-download-value">—</strong>
+      <span class="muted numeric speed-time" id="speed-download-time" role="status"></span>
+      <button class="speed-refresh" type="button" aria-label="Refresh speeds from download card" title="Run a download and upload test">↻</button>
+    </section>
+    <section class="panel speed-kpi" id="speed-upload-card" aria-label="Upload speed">
+      <a class="card-link muted" id="speed-upload-link" href="#speed-upload">Upload speed ›</a>
+      <strong class="numeric" id="speed-upload-value">—</strong>
+      <span class="muted numeric speed-time" id="speed-upload-time" role="status"></span>
+      <button class="speed-refresh" type="button" aria-label="Refresh speeds from upload card" title="Run a download and upload test">↻</button>
+    </section>
+    <section class="panel airtel" aria-labelledby="airtel-title">
+      <h2 id="airtel-title"><a class="card-link" id="airtel-link" href="#airtel">Airtel usage<span class="chevron" aria-hidden="true">›</span></a></h2>
+      <div class="totals numeric">
+        <div><span class="muted">Today</span><strong id="today">—</strong></div>
+        <div><span class="muted">This month</span><strong id="month">—</strong></div>
+      </div>
+      <div class="airtel-meta">
+        <p class="state numeric" id="airtel-detail"></p>
+        <p class="state" id="airtel-state">Connecting to collector…</p>
+      </div>
+      <figure class="plot">
+        <figcaption><span class="usage-legend"><span>Last 24 h</span><span>Previous 24 h</span></span><span>GB/hour</span></figcaption>
+        <div class="plot-body"><canvas id="usage-chart" role="img" hidden></canvas><p class="muted empty-plot">Waiting for usage readings</p></div>
+      </figure>
+    </section>
+  </div>
+  <section class="history" id="airtel" aria-labelledby="history-title" hidden>
+    <header class="history-header">
+      <a class="quiet-link" id="history-back" href="#"><span aria-hidden="true">‹&nbsp;</span> Overview</a>
+      <h2 id="history-title" tabindex="-1">Airtel usage</h2>
+    </header>
+    <div class="history-kpis" id="history-kpis"></div>
+    <section class="panel history-panel" id="period-panel" aria-labelledby="period-title" hidden>
+      <h2 id="period-title" tabindex="-1"></h2>
+      <p class="history-value numeric" id="period-total"></p>
+      <figure class="plot">
+        <figcaption><span id="period-interval"></span><span id="period-unit"></span></figcaption>
+        <div class="plot-body"><canvas id="period-chart" role="img" hidden></canvas><p class="muted empty-plot" id="history-empty">No readings for this period</p></div>
+      </figure>
+    </section>
+  </section>
+  <section class="history" id="speed-view" aria-labelledby="speed-title" hidden>
+    <header class="history-header">
+      <a class="quiet-link" id="speed-back" href="#">‹ Overview</a>
+      <h2 id="speed-title" tabindex="-1"></h2>
+    </header>
+    <section class="panel">
+      <p class="history-value numeric" id="speed-current">—</p>
+      <figure class="plot">
+        <figcaption><span>Past 24 hours · IST</span><span>Mbps</span></figcaption>
+        <div class="plot-body"><canvas id="speed-chart" role="img" hidden></canvas><p class="muted empty-plot">Waiting for a speed test</p></div>
+      </figure>
+    </section>
+  </section>
+</main>
+<dialog class="drawer" id="dashboard-menu" aria-labelledby="menu-title">
+  <header class="drawer-header">
+    <h2 id="menu-title">Dashboard controls</h2>
+    <button class="icon-button" id="menu-close" type="button" aria-label="Close menu">✕</button>
+  </header>
+  <div class="drawer-actions">
+    <button class="control city-name" id="city-toggle" type="button" aria-expanded="false" aria-controls="city-panel"><span>Location</span><strong id="place-name">Choose city</strong></button>
+    <button class="control" id="refresh" type="button">Refresh</button>
+    <button class="control" id="fullscreen" type="button" aria-pressed="false">Fullscreen</button>
+    <button class="control" id="keep-awake" type="button" aria-label="Keep screen on" aria-pressed="false">Keep screen on</button>
+    <a class="control quiet-link" id="history-csv" href="/daily.csv" download hidden>Daily CSV</a>
+  </div>
+  <section class="location" id="city-panel" aria-labelledby="city-title" hidden>
+    <div class="location-heading"><h2 id="city-title">Weather location</h2><button type="button" id="city-close" class="control">Done</button></div>
+    <form class="search" id="city-form">
+      <input class="search-input" id="city-query" aria-label="City or postcode" placeholder="City or postcode" autocomplete="off" maxlength="80" minlength="2" required>
+      <button class="control" id="city-search" type="submit">Search</button>
+    </form>
+    <p class="state" id="city-state" role="status"></p>
+    <div class="search-results" id="city-results"></div>
+  </section>
+  <details class="sources">
+    <summary class="muted">Data sources</summary>
+    <p class="attribution">
+      Weather and air data from <a href="https://open-meteo.com/" rel="noreferrer">Open‑Meteo</a> · Air model from
+      <a href="https://atmosphere.copernicus.eu/" rel="noreferrer">CAMS</a> · Cities from
+      <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> ·
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>
+    </p>
+  </details>
+  <p class="state" id="menu-notice" role="status" hidden></p>
+</dialog>
+<p class="display-notice" id="display-notice" role="status" hidden></p>
+<script>
+'use strict';
+
+const $ = id => document.getElementById(id);
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const environmentAge = 5 * 60_000;
+const environmentRetry = 60_000;
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+};
+const cityKey = 'daily-dashboard-city-v1';
+const validCity = value => value && typeof value.name === 'string' && value.name &&
+  Number.isFinite(value.latitude) && Math.abs(value.latitude) <= 90 &&
+  Number.isFinite(value.longitude) && Math.abs(value.longitude) <= 180;
+
+let city = store.get(cityKey);
+if (!validCity(city)) city = null;
+let cityRevision = 0;
+let environmentRun = null;
+let environmentCache = null;
+let environmentAttempts = {};
+let airtelRun = null;
+
+function api(base, query, timeout = 8_000) {
+  const url = new URL(base, location.origin);
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  return fetch(url, { signal: AbortSignal.timeout(timeout), cache: 'no-store' }).then(response => {
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return response.json();
+  });
+}
+
+function localTime(seconds, zone, showSeconds = false) {
+  if (!Number.isFinite(seconds)) return '';
+  const options = { hour: 'numeric', minute: '2-digit' };
+  if (showSeconds) options.second = '2-digit';
+  try { return new Intl.DateTimeFormat(undefined, { ...options, timeZone: zone }).format(seconds * 1000); }
+  catch { return new Intl.DateTimeFormat(undefined, options).format(seconds * 1000); }
+}
+
+function showCityPanel(open, focusInput = true) {
+  $('city-panel').hidden = !open;
+  $('city-toggle').setAttribute('aria-expanded', String(open));
+  if (open && focusInput) $('city-query').focus();
+}
+
+function setCityButton() {
+  $('set-location').hidden = Boolean(city);
+  $('place-name').textContent = city ? city.name : 'Choose city';
+  $('city-toggle').title = city ? 'Change weather location from ' + city.name : 'Choose weather location';
+}
+
+const menu = $('dashboard-menu');
+const menuToggle = $('menu-toggle');
+function openMenu() {
+  menu.showModal();
+  menuToggle.setAttribute('aria-expanded', 'true');
+}
+menuToggle.addEventListener('click', openMenu);
+$('set-location').addEventListener('click', () => {
+  openMenu();
+  showCityPanel(true);
+});
+$('menu-close').addEventListener('click', () => menu.close());
+menu.addEventListener('close', () => {
+  showCityPanel(false);
+  menuToggle.setAttribute('aria-expanded', 'false');
+  menuToggle.focus({ preventScroll:true });
+});
+menu.addEventListener('click', event => {
+  if (event.target === menu && event.clientX > menu.getBoundingClientRect().right) menu.close();
+});
+
+$('city-toggle').addEventListener('click', () => showCityPanel($('city-panel').hidden));
+$('city-close').addEventListener('click', () => {
+  showCityPanel(false);
+  $('city-toggle').focus();
+});
+$('city-panel').addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    $('city-close').click();
+  }
+});
+$('city-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const query = $('city-query').value.trim();
+  if (query.length < 2) return;
+  $('city-search').disabled = true;
+  $('city-results').replaceChildren();
+  $('city-state').textContent = 'Searching…';
+  try {
+    const response = await api('https://geocoding-api.open-meteo.com/v1/search', {
+      name: query, count: 8, language: 'en', format: 'json'
+    });
+    const matches = (response.results || []).filter(validCity);
+    $('city-state').textContent = matches.length ? 'Pick your location.' : 'No results. Try a nearby city or postcode.';
+    for (const match of matches) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'control place';
+      option.textContent = match.name;
+      const region = document.createElement('small');
+      region.textContent = [match.admin1, match.country].filter(Boolean).join(' · ');
+      if (region.textContent) option.append(region);
+      option.addEventListener('click', () => {
+        city = { name: match.name, latitude: match.latitude, longitude: match.longitude };
+        store.set(cityKey, city);
+        cityRevision++;
+        environmentCache = null;
+        environmentAttempts = {};
+        setCityButton();
+        menu.close();
+        clearEnvironment();
+        refreshEnvironment();
+      });
+      $('city-results').append(option);
+    }
+  } catch {
+    $('city-state').textContent = 'City search is unavailable. Check your internet connection and try again.';
+  } finally {
+    $('city-search').disabled = false;
+  }
+});
+
+function condition(code) {
+  if (code === 0) return 'Clear sky';
+  if (code === 1) return 'Mainly clear';
+  if (code === 2) return 'Partly cloudy';
+  if (code === 3) return 'Overcast';
+  if ([45,48].includes(code)) return 'Fog';
+  if (code >= 51 && code <= 57) return 'Drizzle';
+  if (code >= 61 && code <= 67) return 'Rain';
+  if (code >= 71 && code <= 77) return 'Snow';
+  if (code >= 80 && code <= 82) return 'Rain showers';
+  if ([85,86].includes(code)) return 'Snow showers';
+  if (code >= 95 && code <= 99) return 'Thunderstorms';
+  return '';
+}
+
+function skyIcon(description, isDay) {
+  const sky = isDay === 0 ? '☾' : isDay === 1 ? '☀' : '';
+  return {
+    'Clear sky':sky, 'Mainly clear':sky, 'Partly cloudy':isDay === 0 ? '☾☁' : '🌤',
+    'Overcast':'☁', 'Fog':'🌫', 'Drizzle':'🌦', 'Rain':'🌧', 'Rain showers':'🌧',
+    'Snow':'❄', 'Snow showers':'🌨', 'Thunderstorms':'⛈'
+  }[description] || '';
+}
+
+function renderWeatherStrip(report) {
+  const { current, hourly, timezone } = report;
+  if (!Number.isFinite(current.time)) return;
+  const samples = (hourly?.time || []).map((time, i) => ({
+    time, temperature:hourly.temperature_2m?.[i], code:hourly.weather_code?.[i], daylight:hourly.is_day?.[i]
+  }));
+  const points = [
+    ...samples.filter(row => row.time < current.time).slice(-2),
+    { time:current.time, temperature:current.temperature_2m, code:current.weather_code, daylight:current.is_day, now:true },
+    ...samples.filter(row => row.time > current.time).slice(0,24)
+  ];
+  const strip = $('weather-track');
+  const signature = JSON.stringify(points);
+  if (strip.dataset.signature === signature) return;
+  strip.dataset.signature = signature;
+  strip.style.setProperty('--hours', points.length);
+  const fragment = document.createDocumentFragment();
+  for (const point of points) {
+    const cell = document.createElement('div');
+    cell.className = 'weather-hour';
+    const time = document.createElement('time');
+    time.dateTime = new Date(point.time * 1000).toISOString();
+    time.textContent = point.now ? 'Now' : localTime(point.time, timezone);
+    const sky = document.createElement('span');
+    sky.className = 'hour-icon';
+    const description = condition(point.code);
+    sky.textContent = skyIcon(description, point.daylight) || '—';
+    if (description) {
+      sky.setAttribute('role', 'img');
+      sky.setAttribute('aria-label', description);
+      sky.title = description;
+    }
+    const temperature = document.createElement('strong');
+    temperature.textContent = Number.isFinite(point.temperature) ? Math.round(point.temperature) + '°' : '—';
+    cell.append(time, sky, temperature);
+    fragment.append(cell);
+  }
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + points.length * 60 + ' 50');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('weather-line');
+  const values = points.map(point => point.temperature).filter(Number.isFinite);
+  const min = Math.min(...values);
+  const span = Math.max(4, Math.max(...values) - min);
+  const line = document.createElementNS(svg.namespaceURI, 'path');
+  let path = '';
+  points.forEach((point, index) => {
+    if (!Number.isFinite(point.temperature)) return;
+    const x = 30 + index * 60;
+    const y = 42 - (point.temperature - min) / span * 34;
+    path += (Number.isFinite(points[index - 1]?.temperature) ? ' L' : ' M') + x + ' ' + y;
+    const dot = document.createElementNS(svg.namespaceURI, 'circle');
+    dot.setAttribute('cx', x);
+    dot.setAttribute('cy', y);
+    dot.setAttribute('r', '4.5');
+    svg.append(dot);
+  });
+  line.setAttribute('d', path);
+  svg.prepend(line);
+  fragment.append(svg);
+  strip.replaceChildren(fragment);
+}
+
+function airCategory(aqi) {
+  if (aqi <= 50) return ['Good', 'good'];
+  if (aqi <= 100) return ['Moderate', 'watch'];
+  if (aqi <= 150) return ['Unhealthy for sensitive groups', 'watch'];
+  if (aqi <= 200) return ['Unhealthy', 'poor'];
+  if (aqi <= 300) return ['Very unhealthy', 'poor'];
+  return ['Hazardous', 'poor'];
+}
+
+function clearEnvironment() {
+  for (const id of ['conditions', 'weather-icon', 'feels-like', 'high-low', 'aqi-level', 'pm25']) $(id).textContent = '';
+  $('temperature').textContent = $('aqi').textContent = '—';
+  delete $('aqi-level').dataset.level;
+  for (const id of ['weather-state', 'air-state']) $(id).removeAttribute('title');
+  $('weather-track').replaceChildren();
+  delete $('weather-track').dataset.signature;
+  $('weather-track').parentElement.scrollLeft = 0;
+}
+
+const readings = {
+  weather: {
+    url: 'https://api.open-meteo.com/v1/forecast', state: 'weather-state',
+    query: {
+      current: 'temperature_2m,apparent_temperature,weather_code,is_day', hourly: 'temperature_2m,weather_code,is_day', past_days: 1,
+      daily: 'temperature_2m_max,temperature_2m_min', forecast_days: 2
+    },
+    label: 'Weather',
+    valid: report => Number.isFinite(report?.current?.temperature_2m),
+    show(report) {
+      const current = report.current;
+      $('temperature').textContent = Math.round(current.temperature_2m);
+      $('feels-like').textContent = Number.isFinite(current.apparent_temperature) ?
+        'Feels like ' + Math.round(current.apparent_temperature) + ' °C' : '';
+      const description = condition(current.weather_code);
+      $('conditions').textContent = description;
+      $('weather-icon').textContent = skyIcon(description, current.is_day);
+      const high = report.daily?.temperature_2m_max?.[report.daily?.time?.length > 2 ? 1 : 0];
+      const low = report.daily?.temperature_2m_min?.[report.daily?.time?.length > 2 ? 1 : 0];
+      $('high-low').textContent = Number.isFinite(high) && Number.isFinite(low) ?
+        'High ' + Math.round(high) + '° · Low ' + Math.round(low) + '°' : '';
+      renderWeatherStrip(report);
+    }
+  },
+  air: {
+    url: 'https://air-quality-api.open-meteo.com/v1/air-quality', state: 'air-state',
+    query: { current: 'us_aqi,pm2_5', forecast_days: 1 },
+    label: 'Air quality',
+    valid: report => Number.isFinite(report?.current?.us_aqi) && report.current.us_aqi >= 0,
+    show(report) {
+      const current = report.current;
+      const aqi = Math.round(current.us_aqi);
+      const [label, level] = airCategory(aqi);
+      $('aqi').textContent = aqi;
+      $('aqi-level').textContent = label;
+      $('aqi-level').dataset.level = level;
+      $('pm25').textContent = Number.isFinite(current.pm2_5) ? 'PM2.5 ' + number.format(current.pm2_5) + ' µg/m³' : '';
+    }
+  }
+};
+
+function refreshEnvironment(force = false) {
+  if (!city) return Promise.resolve();
+  if (environmentRun?.revision === cityRevision) return environmentRun.promise;
+
+  const revision = cityRevision;
+  const coordinates = { latitude: city.latitude, longitude: city.longitude, timezone: 'auto', timeformat: 'unixtime' };
+  const storageKey = 'daily-dashboard-conditions-v1';
+  const coordinatesKey = city.latitude + ',' + city.longitude;
+  const show = (panel, entry, prefix) => {
+    panel.show(entry.data);
+    const time = localTime(entry.data.current.time, entry.data.timezone);
+    const status = $(panel.state);
+    status.textContent = prefix + (time ? ' ' + time : '');
+    const checked = localTime(entry.savedAt / 1000, entry.data.timezone);
+    status.title = checked ? 'Last successful check at ' + checked : '';
+  };
+
+  if (!environmentCache) {
+    const saved = store.get(storageKey);
+    environmentCache = saved?.coordinates === coordinatesKey && saved.values ? saved.values : {};
+    for (const [name, panel] of Object.entries(readings)) {
+      const entry = environmentCache[name];
+      if (panel.valid(entry?.data)) show(panel, entry, 'As of');
+    }
+  }
+  const cache = environmentCache;
+  const now = Date.now();
+  const due = Object.entries(readings).filter(([name, panel]) => {
+    if (force) return true;
+    if (now - (environmentAttempts[name] ?? -Infinity) < environmentRetry) return false;
+    const entry = cache[name];
+    const complete = panel.valid(entry?.data) && (name !== 'weather' ||
+      (Array.isArray(entry.data.hourly?.weather_code) && Array.isArray(entry.data.hourly?.is_day) &&
+        Number.isFinite(entry.data.current.is_day) && 'apparent_temperature' in entry.data.current));
+    return !complete || now - entry.savedAt >= environmentAge;
+  });
+  if (!due.length) return Promise.resolve();
+
+  const promise = Promise.all(due.map(async ([name, panel]) => {
+    const cached = cache[name];
+    environmentAttempts[name] = now;
+    if (!panel.valid(cached?.data)) $(panel.state).textContent = 'Loading ' + panel.label.toLowerCase() + '…';
+    try {
+      const data = await api(panel.url, { ...coordinates, ...panel.query });
+      if (revision !== cityRevision) return;
+      if (!panel.valid(data)) throw new Error('Reading unavailable');
+      const entry = { data, savedAt: Date.now() };
+      cache[name] = entry;
+      store.set(storageKey, { coordinates: coordinatesKey, values: cache });
+      show(panel, entry, 'As of');
+    } catch {
+      if (revision !== cityRevision) return;
+      if (panel.valid(cached?.data)) show(panel, cached, 'Refresh failed · as of');
+      else $(panel.state).textContent = panel.label + ' unavailable · retrying automatically';
+    }
+  })).finally(() => {
+    if (revision === cityRevision) environmentRun = null;
+  });
+  environmentRun = { revision, promise };
+  return promise;
+}
+
+function refreshVisibleEnvironment() {
+  if (!document.hidden) refreshEnvironment();
+}
+
+function total(values) {
+  return Array.isArray(values) && values.length === 2 && values.every(Number.isFinite) ?
+    values[0] + values[1] : null;
+}
+const usageText = value => Number.isFinite(value) ? number.format(value) + ' GB' : '—';
+
+const plotOptions = {
+  'speed-chart': { name:'Internet speed', unit:'Mbps', color:'#91b7cc', zero:true },
+  'usage-chart': { name:'Hourly Airtel usage', unit:'GB per hour', color:'#94bca6', zero:true },
+  'period-chart': { name:'Airtel usage', unit:'GB', color:'#94bca6', zero:true }
+};
+const plots = new Map();
+const axisNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+const plotObserver = new ResizeObserver(entries => {
+  for (const { target } of entries) drawPlot(target.querySelector('canvas'));
+});
+
+function setPlot(id, values, labels, comparison = []) {
+  const canvas = $(id);
+  const present = [...values, ...comparison].filter(Number.isFinite);
+  canvas.hidden = present.length === 0;
+  canvas.nextElementSibling.hidden = !canvas.hidden;
+  if (canvas.hidden) {
+    hideTip(canvas);
+    plots.delete(canvas);
+    return;
+  }
+  const options = plotOptions[id];
+  const minimum = options.zero ? 0 : Math.floor(Math.min(...present));
+  const maximum = Math.ceil(Math.max(...present));
+  const top = options.zero ? Math.max(.01, Math.max(...present)) : Math.max(maximum, minimum + 1);
+  const signature = JSON.stringify([options.name, options.unit, values, labels, comparison]);
+  if (plots.get(canvas)?.signature === signature) return;
+  const recorded = values.filter(Number.isFinite).length;
+  const previous = comparison.filter(Number.isFinite).length;
+  canvas.setAttribute('aria-label', options.name + '. ' + recorded + ' of ' + values.length +
+    ' intervals available.' + (comparison.length ? ' Previous period: ' + previous +
+      ' of ' + comparison.length + ' intervals available.' : '') +
+    ' Peak ' + number.format(Math.max(...present)) + ' ' + options.unit + '.');
+  const index = plots.get(canvas)?.index;
+  plots.set(canvas, { options, values, labels, comparison, minimum, top, signature, index });
+  drawPlot(canvas);
+}
+
+function drawPlot(canvas) {
+  const plot = plots.get(canvas);
+  if (!plot || canvas.hidden) return;
+  const { values, labels, comparison, minimum, top, options } = plot;
+  const { clientWidth: width, clientHeight: height } = canvas;
+  if (width < 80 || height < 40) return;
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(canvas.width / width, canvas.height / height);
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.fillStyle = '#8c9691';
+  ctx.textBaseline = 'middle';
+
+  const ticks = [top, (top + minimum) / 2, minimum];
+  const tickLabels = ticks.map(value => axisNumber.format(value));
+  const left = Math.max(...tickLabels.map(label => ctx.measureText(label).width)) + 8;
+  const right = width - 4;
+  const bottom = height - 20;
+  const upper = 8;
+  const x = index => left + (right - left) * index / Math.max(1, values.length - 1);
+  const y = value => bottom - (value - minimum) * (bottom - upper) / (top - minimum);
+  plot.left = left;
+  plot.right = right;
+  if (plot.index !== undefined) showTip(canvas, Math.min(plot.index, values.length - 1));
+  ctx.strokeStyle = '#303834';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ticks.forEach((tick, i) => {
+    const row = y(tick);
+    ctx.fillText(tickLabels[i], 0, row);
+    ctx.moveTo(left, row);
+    ctx.lineTo(right, row);
+  });
+  ctx.stroke();
+
+  const middle = Math.floor((labels.length - 1) / 2);
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(labels[0] || '', left, height - 1);
+  if (middle > 0 && right - left >= 120) {
+    ctx.textAlign = 'center';
+    ctx.fillText(labels[middle] || '', x(middle), height - 1);
+  }
+  if (labels.length > 1) {
+    ctx.textAlign = 'right';
+    ctx.fillText(labels.at(-1) || '', right, height - 1);
+  }
+
+  function line(samples, color, dash = []) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    samples.forEach((value, i) => {
+      if (!Number.isFinite(value)) return;
+      if (Number.isFinite(samples[i - 1])) ctx.lineTo(x(i), y(value));
+      else ctx.moveTo(x(i), y(value));
+    });
+    ctx.stroke();
+    samples.forEach((value, i) => {
+      if (!Number.isFinite(value) || Number.isFinite(samples[i - 1]) || Number.isFinite(samples[i + 1])) return;
+      ctx.beginPath();
+      ctx.arc(x(i), y(value), 2, 0, 2 * Math.PI);
+      ctx.fill();
+    });
+  }
+  line(comparison, '#8eafd0', [1.5, 3]);
+  line(values, options.color);
+
+}
+
+const periods = [
+  ['today', 'Today', 'hour'],
+  ['days30', 'Past 30 days', 'day'],
+  ['month', 'This month', 'day'],
+  ['lastMonth', 'Last month', 'day'],
+  ['year', 'This year', 'month'],
+  ['lifetime', 'All time', 'month']
+];
+const usageDate = new Intl.DateTimeFormat(undefined, { day:'numeric', month:'short', timeZone:'UTC' });
+const usageMonth = new Intl.DateTimeFormat(undefined, { month:'short', year:'numeric', timeZone:'UTC' });
+const dayMs = 86_400_000;
+const istOffset = 19_800_000;
+const byPeriod = new Map();
+let activePeriod;
+let usageState;
+let dailyHistory;
+let historyRun;
+let historyFetched = 0;
+let historyFailed = false;
+
+for (const [key, label] of periods) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'kpi-' + key;
+  button.className = 'panel history-kpi';
+  const title = document.createElement('span');
+  title.textContent = label;
+  const value = document.createElement('strong');
+  value.className = 'numeric';
+  value.textContent = '—';
+  const hint = document.createElement('span');
+  button.append(title, value, hint);
+  button.addEventListener('click', () => {
+    activePeriod = key;
+    renderPeriod();
+    $('period-title').focus({ preventScroll:true });
+  });
+  $('history-kpis').append(button);
+}
+
+function dailyRows(start, end, map) {
+  const rows = [];
+  for (let t = start; t <= end; t += dayMs) {
+    const key = new Date(t).toISOString().slice(0, 10);
+    rows.push([key, map.get(key) ?? null]);
+  }
+  return rows;
+}
+
+function monthlyRows(start, end, map) {
+  const rows = [];
+  const date = new Date(start);
+  date.setUTCDate(1);
+  while (+date <= end) {
+    const key = date.toISOString().slice(0, 7);
+    rows.push([key, map.get(key) ?? null]);
+    date.setUTCMonth(date.getUTCMonth() + 1);
+  }
+  return rows;
+}
+
+function showUsageHistory(data) {
+  usageState = data;
+  const hourly = (Array.isArray(data.hours) ? data.hours : []).slice(-24).map(row => [
+    row.key, total([row.tx, row.rx])
+  ]);
+  const hourlyLabels = hourly.map(([key]) => localTime(Date.parse(key + ':00:00+05:30') / 1000, 'Asia/Kolkata'));
+  const hourlyValues = hourly.map(([, value]) => value);
+  const previous = new Map((data.previousHours || []).map(row => [row.key, total([row.tx, row.rx])]));
+  const comparison = hourly.map(([key]) => {
+    const time = Date.parse(key + ':00:00+05:30');
+    const previousKey = new Date(time - dayMs + istOffset).toISOString().slice(0, 13);
+    return previous.get(previousKey) ?? null;
+  });
+  setPlot('usage-chart', hourlyValues, hourlyLabels, comparison);
+  const todayKey = data.days?.at(-1)?.key || new Date(Date.now() + istOffset).toISOString().slice(0, 10);
+  const todayHours = hourly.map(([key], index) => ({ key, value:hourlyValues[index], label:hourlyLabels[index] }))
+    .filter(row => row.key.startsWith(todayKey + 'T'));
+  byPeriod.set('today', [todayHours.map(row => row.value), todayHours.map(row => row.label)]);
+
+  const daily = dailyHistory || new Map();
+  const combined = new Map(daily);
+  for (const row of Array.isArray(data.days) ? data.days : []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.key)) continue;
+    const value = total([row.tx, row.rx]);
+    if (value !== null) combined.set(row.key, value);
+  }
+  const today = Date.parse(todayKey + 'T00:00:00Z');
+  const current = new Date(today);
+  const yearStart = Date.UTC(current.getUTCFullYear(), 0, 1);
+  const monthStart = Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 1);
+  const lastMonthStart = Date.UTC(current.getUTCFullYear(), current.getUTCMonth() - 1, 1);
+  const monthly = new Map();
+  for (const [key, value] of combined) {
+    if (key > todayKey) continue;
+    const month = key.slice(0, 7);
+    monthly.set(month, (monthly.get(month) ?? 0) + value);
+  }
+  const first = [...combined.keys()].sort()[0];
+  const ranges = {
+    days30:dailyRows(today - 29 * dayMs, today, combined),
+    month:dailyRows(monthStart, today, combined),
+    lastMonth:dailyRows(lastMonthStart, monthStart - dayMs, combined),
+    year:monthlyRows(yearStart, today, monthly),
+    lifetime:first ? monthlyRows(Date.parse(first), today, monthly) : []
+  };
+  for (const [key, rows] of Object.entries(ranges)) {
+    const format = key === 'year' || key === 'lifetime' ? usageMonth : usageDate;
+    byPeriod.set(key, [rows.map(([, value]) => value), rows.map(([date]) => format.format(Date.parse(date)))]);
+  }
+  for (const [key] of periods) {
+    const [values] = byPeriod.get(key);
+    const recorded = values.filter(Number.isFinite);
+    const exact = data.valid && total(data[key]);
+    const amount = Number.isFinite(exact) && (recorded.length || exact > 0) ? exact :
+      recorded.length ? recorded.reduce((sum, value) => sum + value, 0) : null;
+    const card = $('kpi-' + key);
+    card.children[1].textContent = usageText(amount);
+    const needsExport = ['lastMonth','year','lifetime'].includes(key) || (key === 'month' && current.getUTCDate() > 30);
+    card.children[2].textContent = needsExport && !dailyHistory ?
+      (historyFailed ? 'Older readings unavailable' : 'Loading history…') :
+      recorded.length ? 'View graph ›' : 'No readings';
+  }
+  if (activePeriod) renderPeriod();
+}
+
+function refreshHistory() {
+  if (historyRun || Date.now() - historyFetched < 60_000) return;
+  historyRun = fetch('/daily.csv', { cache:'no-store', signal:AbortSignal.timeout(4500) })
+    .then(response => {
+      if (!response.ok) throw Error('History unavailable');
+      return response.text();
+    }).then(csv => {
+      const [header, ...lines] = csv.trim().split(/\r?\n/);
+      if (header !== 'date_IST,router_tx_GB,router_rx_GB,total_GB') throw Error('Unrecognized history');
+      dailyHistory = new Map();
+      for (const line of lines) {
+        const [key,,, amount] = line.split(',');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isFinite(Date.parse(key)) &&
+            amount && Number.isFinite(Number(amount))) dailyHistory.set(key, Number(amount));
+      }
+      historyFailed = false;
+    }).catch(() => { historyFailed = true; }).finally(() => {
+      historyRun = null;
+      historyFetched = Date.now();
+      if (usageState) showUsageHistory(usageState);
+    });
+}
+
+function renderPeriod() {
+  const [, title, interval] = periods.find(([key]) => key === activePeriod);
+  const [values, labels] = byPeriod.get(activePeriod) || [[], []];
+  $('history-kpis').hidden = true;
+  $('period-panel').hidden = false;
+  $('history-back').textContent = '‹ Usage';
+  $('period-title').textContent = title;
+  $('period-total').textContent = $('kpi-' + activePeriod).children[1].textContent;
+  $('period-interval').textContent = 'Recorded usage · IST';
+  $('period-unit').textContent = 'GB/' + interval;
+  const options = plotOptions['period-chart'];
+  options.name = title + ', Airtel usage';
+  options.unit = 'GB per ' + interval;
+  $('history-empty').textContent = historyFailed && interval !== 'hour' ?
+    'Older readings unavailable' : historyRun && interval !== 'hour' ? 'Loading history…' : 'No readings for this period';
+  setPlot('period-chart', values, labels);
+}
+
+function closePeriod() {
+  activePeriod = undefined;
+  $('history-back').textContent = '‹ Overview';
+  $('history-kpis').hidden = false;
+  $('period-panel').hidden = true;
+  hideTip($('period-chart'));
+}
+
+let scrubbing = false;
+
+function hideTip(canvas) {
+  const plot = plots.get(canvas);
+  if (plot) delete plot.index;
+  const tip = canvas.parentElement.querySelector('.plot-tip');
+  if (tip) tip.hidden = canvas.parentElement.querySelector('.plot-marker').hidden = true;
+}
+
+function showTip(canvas, index) {
+  const plot = plots.get(canvas);
+  if (!plot || !Number.isFinite(plot.left)) return;
+  const { values, labels, comparison, left, right, options } = plot;
+  plot.index = index;
+  const x = left + (right - left) * index / Math.max(1, values.length - 1);
+  const tip = canvas.parentElement.querySelector('.plot-tip');
+  const marker = canvas.parentElement.querySelector('.plot-marker');
+  const reading = value => Number.isFinite(value) ? axisNumber.format(value) + ' ' + options.unit : 'No reading';
+  tip.textContent = comparison.length ? labels[index] + ' · Last 24 h: ' + reading(values[index]) +
+    ' · Previous 24 h: ' + reading(comparison[index]) : labels[index] + ' · ' + reading(values[index]);
+  tip.hidden = marker.hidden = false;
+  tip.style.left = Math.max(0, Math.min(x - tip.offsetWidth / 2, canvas.clientWidth - tip.offsetWidth)) + 'px';
+  marker.style.left = x + 'px';
+}
+
+function enablePlot(canvas) {
+  const tip = document.createElement('span');
+  tip.className = 'plot-tip numeric';
+  tip.setAttribute('role', 'status');
+  const marker = document.createElement('span');
+  marker.className = 'plot-marker';
+  marker.setAttribute('aria-hidden', 'true');
+  tip.hidden = marker.hidden = true;
+  canvas.parentElement.append(marker, tip);
+  canvas.tabIndex = 0;
+  plotObserver.observe(canvas.parentElement);
+
+  const selectPoint = event => {
+    const plot = plots.get(canvas);
+    if (!plot || !Number.isFinite(plot.left)) return;
+    const relative = (event.clientX - canvas.getBoundingClientRect().left - plot.left) / (plot.right - plot.left);
+    const index = Math.round(Math.max(0, Math.min(1, relative)) * (plot.values.length - 1));
+    if (index !== plot.index) showTip(canvas, index);
+  };
+  canvas.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) return;
+    scrubbing = true;
+    canvas.setPointerCapture(event.pointerId);
+    selectPoint(event);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerType === 'mouse' || canvas.hasPointerCapture(event.pointerId)) selectPoint(event);
+  });
+  canvas.addEventListener('lostpointercapture', () => { scrubbing = false; });
+  canvas.addEventListener('pointercancel', () => { scrubbing = false; hideTip(canvas); });
+  canvas.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse' && !canvas.hasPointerCapture(event.pointerId)) hideTip(canvas);
+  });
+  canvas.addEventListener('blur', () => hideTip(canvas));
+  canvas.addEventListener('keydown', event => {
+    const plot = plots.get(canvas);
+    if (!plot) return;
+    if (event.key === 'Escape') hideTip(canvas);
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = (plot.index ?? (event.key === 'ArrowRight' ? -1 : plot.values.length)) +
+      (event.key === 'ArrowRight' ? 1 : -1);
+    showTip(canvas, Math.max(0, Math.min(plot.values.length - 1, next)));
+  });
+}
+
+const speedTitles = { download:'Download speed', upload:'Upload speed' };
+let speedData;
+let speedRequest;
+let manualSpeed = false;
+const speedDirection = () => /^#speed-(download|upload)$/.exec(location.hash)?.[1];
+const speedValue = value => Number.isFinite(value) ? number.format(value) + ' Mbps' : '—';
+
+function renderSpeed() {
+  const data = speedData;
+  const testing = manualSpeed || data?.running;
+  for (const button of document.querySelectorAll('.speed-refresh')) button.disabled = Boolean(testing);
+  for (const direction of Object.keys(speedTitles)) {
+    const latest = data?.rows?.slice().reverse().find(row => Number.isFinite(row[direction]?.mbps));
+    const sample = latest?.[direction];
+    $('speed-' + direction + '-value').textContent = speedValue(sample?.mbps);
+    const time = localTime((sample?.testedAt || latest?.testedAt) / 1000, 'Asia/Kolkata');
+    $('speed-' + direction + '-time').textContent = testing ? 'Testing…' : time ?
+      (sample.short ? 'Short test · ' : '') + time :
+      data?.rows?.at(-1)?.testedAt ? 'Test unavailable' : data ? 'Waiting for test' : 'Loading…';
+  }
+  const direction = speedDirection();
+  if (!direction) return;
+  $('speed-title').textContent = speedTitles[direction];
+  $('speed-current').textContent = $('speed-' + direction + '-value').textContent;
+  const rows = data?.rows || [];
+  const values = rows.map(row => row[direction]?.mbps ?? null);
+  const options = plotOptions['speed-chart'];
+  options.name = speedTitles[direction];
+  options.color = direction === 'download' ? '#91b7cc' : '#c0ad84';
+  setPlot('speed-chart', values, rows.map(row => localTime((row[direction]?.testedAt || row.testedAt || row.slot) / 1000, 'Asia/Kolkata')));
+}
+
+function refreshSpeed() {
+  if (manualSpeed || speedRequest) return speedRequest || Promise.resolve();
+  speedRequest = api('/api/speed', {}, 4000).then(data => {
+    if (!Array.isArray(data?.rows)) throw Error('Speed history unavailable');
+    if (!manualSpeed) { speedData = data; renderSpeed(); }
+  }).catch(() => {
+    if (!speedData) for (const direction of Object.keys(speedTitles)) {
+      $('speed-' + direction + '-time').textContent = 'Status unavailable';
+    }
+  }).finally(() => { speedRequest = null; });
+  return speedRequest;
+}
+
+async function runSpeedTest() {
+  if (manualSpeed || speedData?.running) return;
+  manualSpeed = true;
+  renderSpeed();
+  try {
+    const response = await fetch('/api/speed/test', {
+      method:'POST', headers:{ 'X-Airtel-Speed-Test':'1' }, signal:AbortSignal.timeout(120_000)
+    });
+    if (!response.ok) throw Error('Speed test request failed');
+    const data = await response.json();
+    if (!Array.isArray(data.rows)) throw Error('Speed test history unavailable');
+    speedData = data;
+    const notices = {
+      wifi:'Connect your phone to Wi-Fi to run a speed test.',
+      busy:'A speed test is already running.',
+      failed:'The speed test failed. Try again in a moment.',
+      partial:'One speed measurement failed. The last available reading is shown.',
+      skipped:'The speed test could not start.'
+    };
+    if (notices[data.outcome]) displayNotice(notices[data.outcome]);
+  } catch {
+    displayNotice('The dashboard could not complete the speed test request.');
+  } finally {
+    manualSpeed = false;
+    renderSpeed();
+  }
+}
+
+for (const button of document.querySelectorAll('.speed-refresh')) button.addEventListener('click', runSpeedTest);
+
+for (const direction of Object.keys(speedTitles)) {
+  $('speed-' + direction + '-link').addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    history.pushState({ dashboardReturn:true }, '', '#speed-' + direction);
+    renderView(true);
+  });
+}
+$('speed-back').addEventListener('click', event => {
+  event.preventDefault();
+  if (history.state?.dashboardReturn) history.back();
+  else {
+    history.replaceState(null, '', location.pathname + location.search);
+    renderView(true);
+  }
+});
+
+function renderView(moveFocus = false) {
+  const showHistory = location.hash === '#airtel';
+  const direction = speedDirection();
+  $('overview').hidden = showHistory || Boolean(direction);
+  $('airtel').hidden = !showHistory;
+  $('speed-view').hidden = !direction;
+  if (direction) {
+    renderSpeed();
+    refreshSpeed();
+  }
+  $('history-csv').hidden = !showHistory;
+  if (showHistory) refreshHistory();
+  else closePeriod();
+  if (moveFocus) $(direction ? 'speed-title' : showHistory ? 'history-title' : 'airtel-link').focus({ preventScroll:true });
+}
+
+$('airtel-link').addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.pushState({ dashboardReturn:true }, '', '#airtel');
+  renderView(true);
+});
+$('history-back').addEventListener('click', event => {
+  event.preventDefault();
+  if (activePeriod) {
+    const key = activePeriod;
+    closePeriod();
+    $('kpi-' + key).focus();
+  } else if (history.state?.dashboardReturn) {
+    history.back();
+  } else {
+    history.replaceState(null, '', location.pathname + location.search);
+    renderView(true);
+  }
+});
+window.addEventListener('hashchange', () => renderView(true));
+
+const shifting = [[0,0],[3,1],[-2,3],[-3,-1],[1,-3],[3,-2],[-1,2],[-3,-3],[2,3]];
+let shiftIndex = 0;
+function shiftScreen() {
+  if (document.hidden || menu.open || scrubbing) return;
+  shiftIndex = (shiftIndex + 1) % shifting.length;
+  const [x, y] = shifting[shiftIndex];
+  const screen = $('screen-content');
+  screen.style.setProperty('--shift-x', x + 'px');
+  screen.style.setProperty('--shift-y', y + 'px');
+}
+
+function refreshAirtel() {
+  if (airtelRun) return airtelRun;
+  const status = $('airtel-state');
+  airtelRun = api('/api', {}, 3_500).then(data => {
+    if (typeof data?.service !== 'string' || !data.service.startsWith('airtel-dashboard')) throw new Error('Collector response');
+    $('today').textContent = usageText(data.valid ? total(data.today) : null);
+    $('month').textContent = usageText(data.valid ? total(data.month) : null);
+    const latest = localTime(data.latest?.t / 1000, 'Asia/Kolkata', true);
+    status.textContent = data.collectorReady ? 'Recording now' :
+      data.childState === 'receiving' ? 'Waiting for fresh readings' : String(data.childState || 'Waiting for collector');
+    status.dataset.level = data.collectorReady ? 'good' : '';
+    $('airtel-detail').textContent = latest ? 'Last reading ' + latest + ' IST' : 'Usage appears after two router readings.';
+    showUsageHistory(data);
+  }).catch(() => {
+    status.textContent = 'Collector offline';
+    delete status.dataset.level;
+  }).finally(() => { airtelRun = null; });
+  return airtelRun;
+}
+
+$('refresh').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try { await Promise.all([refreshAirtel(), refreshEnvironment(true)]); }
+  finally { button.disabled = false; button.textContent = 'Refresh'; }
+});
+
+const awakeKey = 'daily-dashboard-keep-awake-v1';
+const awakeButton = $('keep-awake');
+const fullscreenButton = $('fullscreen');
+let wantAwake = store.get(awakeKey) === true;
+let screenLock = null;
+let lockPending = false;
+let orientationLocked = false;
+let noticeTimer;
+
+function displayNotice(message) {
+  const notice = $(menu.open ? 'menu-notice' : 'display-notice');
+  $('menu-notice').hidden = $('display-notice').hidden = true;
+  clearTimeout(noticeTimer);
+  notice.textContent = message;
+  notice.hidden = false;
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+}
+
+function renderAwake() {
+  const held = screenLock !== null && !screenLock.released;
+  awakeButton.textContent = held ? 'Screen on' : lockPending ? 'Starting…' : 'Keep screen on';
+  awakeButton.setAttribute('aria-pressed', String(held));
+}
+
+async function keepScreenAwake(showError = false) {
+  if (!wantAwake || document.hidden || screenLock || lockPending) return;
+  lockPending = true;
+  renderAwake();
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!wantAwake || document.hidden) {
+      await lock.release();
+      return;
+    }
+    screenLock = lock;
+    lock.addEventListener('release', () => {
+      if (screenLock === lock) screenLock = null;
+      renderAwake();
+    }, { once: true });
+  } catch {
+    if (showError) displayNotice('The browser could not keep the screen on. Tap Keep screen on to retry.');
+  } finally {
+    lockPending = false;
+    renderAwake();
+  }
+}
+
+if (typeof navigator.wakeLock?.request === 'function') {
+  awakeButton.addEventListener('click', async () => {
+    if (screenLock || lockPending) {
+      wantAwake = false;
+      store.set(awakeKey, false);
+      const held = screenLock;
+      screenLock = null;
+      renderAwake();
+      if (held) await held.release().catch(() => {});
+    } else {
+      wantAwake = true;
+      store.set(awakeKey, true);
+      await keepScreenAwake(true);
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) keepScreenAwake();
+  });
+  window.addEventListener('pageshow', () => keepScreenAwake());
+} else {
+  awakeButton.disabled = true;
+  awakeButton.textContent = 'Screen-on unavailable';
+  awakeButton.title = 'This browser does not support keeping the screen on.';
+}
+
+function renderFullscreen() {
+  const active = document.fullscreenElement !== null;
+  fullscreenButton.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
+  fullscreenButton.setAttribute('aria-pressed', String(active));
+  if (!active && orientationLocked) {
+    screen.orientation.unlock();
+    orientationLocked = false;
+  }
+}
+
+if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+  fullscreenButton.addEventListener('click', async () => {
+    menu.close();
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+        if (matchMedia('(pointer: coarse)').matches && screen.orientation?.lock) {
+          try {
+            await screen.orientation.lock('landscape');
+            orientationLocked = Boolean(document.fullscreenElement);
+            if (!orientationLocked) screen.orientation.unlock();
+          } catch {}
+        }
+      }
+    } catch {
+      displayNotice('Fullscreen is unavailable in this browser view.');
+    }
+  });
+  document.addEventListener('fullscreenchange', renderFullscreen);
+} else {
+  fullscreenButton.disabled = true;
+  fullscreenButton.title = 'This browser does not support fullscreen.';
+}
+
+const navDateFormat = new Intl.DateTimeFormat(undefined, {
+  weekday:'short', day:'numeric', month:'short', timeZone:'Asia/Kolkata'
+});
+const navTimeFormat = new Intl.DateTimeFormat(undefined, {
+  hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata'
+});
+let navClockTimer;
+function updateNavClock() {
+  clearTimeout(navClockTimer);
+  if (document.hidden) return;
+  const now = new Date();
+  $('nav-date').textContent = navDateFormat.format(now);
+  $('nav-time').textContent = navTimeFormat.format(now) + ' IST';
+  $('nav-time').dateTime = now.toISOString();
+  navClockTimer = setTimeout(updateNavClock, 60_000 - Date.now() % 60_000);
+}
+
+let wifiRun;
+let wifiState;
+function renderNavNetwork() {
+  const connected = wifiState?.state === 'connected' &&
+    Number.isInteger(wifiState.maximum) && wifiState.maximum >= 1 && wifiState.maximum <= 8 &&
+    Number.isInteger(wifiState.level) && wifiState.level >= 0 && wifiState.level <= wifiState.maximum;
+  const symbol = $('wifi-symbol');
+  const label = $('nav-network-label');
+  const status = $('nav-network');
+  symbol.toggleAttribute('hidden', !connected);
+  label.hidden = connected;
+  if (connected) {
+    const { level, maximum } = wifiState;
+    const bars = Array.from({ length:maximum }, (_, i) => {
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      const height = 4 + 13 * (i + 1) / maximum;
+      rect.setAttribute('x', String(i * 24 / maximum));
+      rect.setAttribute('y', String(18 - height));
+      rect.setAttribute('width', String(17 / maximum));
+      rect.setAttribute('height', String(height));
+      rect.setAttribute('rx', '1');
+      rect.setAttribute('opacity', i < level ? '1' : '.25');
+      return rect;
+    });
+    const signal = 'Wi-Fi signal: ' + level + ' of ' + maximum + ' bars';
+    status.dataset.state = 'wifi';
+    status.title = signal;
+    status.setAttribute('role', 'img');
+    status.setAttribute('aria-label', signal);
+    symbol.replaceChildren(...bars);
+  } else {
+    status.dataset.state = navigator.onLine ? 'unknown' : 'offline';
+    status.removeAttribute('aria-label');
+    status.removeAttribute('role');
+    label.textContent = !navigator.onLine ? 'Offline' : wifiState?.state === 'disconnected' ? 'Wi-Fi disconnected' : 'Wi-Fi unavailable';
+    status.title = label.textContent;
+  }
+}
+function updateNavNetwork() {
+  if (document.hidden || wifiRun) return;
+  wifiRun = api('/wifi-level', {}, 3500).then(data => {
+    wifiState = data;
+  }).catch(() => { wifiState = undefined; }).finally(() => {
+    renderNavNetwork();
+    wifiRun = null;
+  });
+}
+updateNavClock();
+updateNavNetwork();
+setInterval(updateNavNetwork, 15_000);
+document.addEventListener('visibilitychange', () => {
+  updateNavClock();
+  updateNavNetwork();
+});
+window.addEventListener('online', updateNavNetwork);
+window.addEventListener('offline', updateNavNetwork);
+
+setCityButton();
+renderView();
+for (const id of Object.keys(plotOptions)) enablePlot($(id));
+setInterval(shiftScreen, 60_000);
+if (typeof navigator.wakeLock?.request === 'function') keepScreenAwake();
+refreshAirtel();
+refreshSpeed();
+refreshEnvironment();
+setInterval(() => { if (!document.hidden) { refreshAirtel(); refreshSpeed(); if (location.hash === '#airtel') refreshHistory(); } }, 15_000);
+setInterval(refreshVisibleEnvironment, 15_000);
+window.addEventListener('online', () => { if (!document.hidden) refreshEnvironment(true); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    refreshAirtel();
+    refreshEnvironment();
+  }
+});
+</script>
+</body>
+</html>
